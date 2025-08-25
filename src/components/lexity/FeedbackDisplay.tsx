@@ -12,7 +12,7 @@ type FeedbackDisplayProps = {
 };
 
 export function FeedbackDisplay({ feedback, onNext }: FeedbackDisplayProps) {
-  const isCorrect = feedback.result.isSimilar && feedback.result.similarityScore > 0.75;
+  const isCorrect = feedback.result.isSimilar && feedback.result.similarityScore >= 0.75;
 
   return (
     <Card className={cn(

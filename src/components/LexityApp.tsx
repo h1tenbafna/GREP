@@ -133,7 +133,7 @@ export default function LexityApp() {
     setIsLoading(false);
 
     if (result) {
-      const isCorrect = result.isSimilar && result.similarityScore > 0.75;
+      const isCorrect = result.isSimilar && result.similarityScore >= 0.75;
       
       setStats(prevStats => ({
           ...prevStats,
