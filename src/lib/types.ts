@@ -10,7 +10,7 @@ export type WordSet = {
   words: Word[];
 };
 
-export type PracticeMode = 'set' | 'random';
+export type PracticeMode = 'definition' | 'synonym';
 
 export type PracticeConfig = {
   mode: PracticeMode;
@@ -24,10 +24,15 @@ export type PracticeStats = {
   mastered: Set<string>;
 };
 
-export type GameState = 'setup' | 'practicing' | 'loading' | 'feedback' | 'finished';
+export type GameState = 'setup' | 'practicing' | 'loading' | 'feedback' | 'finished' | 'error';
 
 export type Feedback = {
   word: Word;
   userDefinition: string;
   result: CheckDefinitionSimilarityOutput;
+};
+
+export type SynonymQuestion = {
+  word: string;
+  synonym: string;
 };

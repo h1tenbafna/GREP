@@ -2,72 +2,77 @@
 
 import * as React from "react";
 import { GREGMAT_WORD_SETS } from "@/lib/words";
-import type { GameState, PracticeConfig, Feedback, Word, PracticeStats } from "@/lib/types";
+import type { GameState, PracticeConfig, Feedback, Word, PracticeStats, SynonymQuestion } from "@/lib/types";
 import { PracticeSetup } from "./lexity/PracticeSetup";
 import { PracticeSession } from "./lexity/PracticeSession";
 import { FeedbackDisplay } from "./lexity/FeedbackDisplay";
 import { useToast } from "@/hooks/use-toast";
-import { checkAnswer } from "@/app/actions";
+import { checkAnswer, generateSynonymQuestion } from "@/app/actions";
 import { shuffle } from "@/lib/utils";
 import { StatsBar } from "./lexity/StatsBar";
+import { SynonymPracticeSession } from "./lexity/SynonymPracticeSession";
 
 const LOCAL_STORAGE_KEY = "lexity_progress";
 
 export default function LexityApp() {
   const [gameState, setGameState] = React.useState<GameState>("setup");
+  const [practiceMode, setPracticeMode] = React.useState<"definition" | "synonym">("definition");
   const [practiceWords, setPracticeWords] = React.useState<Word[]>([]);
+  const [synonymQuestions, setSynonymQuestions] = React.useState<SynonymQuestion[]>([]);
   const [reviewQueue, setReviewQueue] = React.useState<Word[]>([]);
   const [currentWord, setCurrentWord] = React.useState<Word | null>(null);
-  const [nextWord, setNextWord] = React.useState<Word | null>(null);
+  const [currentSynonymQuestion, setCurrentSynonymQuestion] = React.useState<SynonymQuestion | null>(null);
   const [feedback, setFeedback] = React.useState<Feedback | null>(null);
   const [stats, setStats] = React.useState<PracticeStats>({ correct: 0, incorrect: 0, seen: new Set(), mastered: new Set() });
 
   const { toast } = useToast();
 
-  React.useEffect(() => {
-    const savedProgress = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (savedProgress) {
-      console.log("Found saved progress. Feature to restore not yet implemented.");
+  const getNextWord = (currentPracticeWords: Word[], currentStats: PracticeStats): Word | null => {
+    // Every 3rd turn, try to show a review word if available
+    const turnNumber = currentStats.correct + currentStats.incorrect;
+    if (reviewQueue.length > 0 && turnNumber > 0 && (turnNumber + 1) % 3 === 0) {
+      const reviewWord = reviewQueue[0];
+      // Make sure the review word is still in the main practice list
+      if(currentPracticeWords.find(w => w.word === reviewWord.word)) {
+        return reviewWord;
+      }
     }
-  }, []);
-
-  const saveProgress = React.useCallback((currentStats: PracticeStats) => {
-    const progress = {
-        stats: {
-            correct: currentStats.correct,
-            incorrect: currentStats.incorrect,
-            seen: Array.from(currentStats.seen),
-            mastered: Array.from(currentStats.mastered),
-        },
-    };
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(progress));
-  }, []);
-
-  const getNextWord = (currentStats: PracticeStats): Word | null => {
-    const turnNumber = currentStats.correct + currentStats.incorrect + 1;
-    // Every 3 turns, try to show a review word
-    if (reviewQueue.length > 0 && turnNumber > 0 && turnNumber % 3 === 0) {
-      return reviewQueue[0];
-    }
-    return practiceWords.find(w => !currentStats.seen.has(w.word)) || null;
+    return currentPracticeWords.find(w => !currentStats.seen.has(w.word)) || null;
   };
   
-  const handleStartPractice = (config: PracticeConfig) => {
+  const handleStartPractice = async (config: PracticeConfig) => {
+    setGameState("loading");
+    setPracticeMode(config.mode);
+
     let words: Word[] = [];
-    if (config.mode === "set" && config.setNumber) {
+    if (config.setNumber) {
       words = GREGMAT_WORD_SETS.find(s => s.set === config.setNumber)?.words || [];
     } else {
-      words = GREGMAT_WORD_SETS.flatMap(s => s.words);
+      // Default to set 1 if something goes wrong.
+      words = GREGMAT_WORD_SETS[0].words;
     }
     
     const shuffledWords = shuffle([...words]);
-    const firstWord = shuffledWords[0];
-    const initialStats = { correct: 0, incorrect: 0, seen: new Set([firstWord.word]), mastered: new Set() };
-
     setPracticeWords(shuffledWords);
-    setCurrentWord(firstWord);
-    setStats(initialStats);
-    setNextWord(getNextWord(initialStats));
+    
+    if (config.mode === 'synonym') {
+        const questions = (await Promise.all(shuffledWords.map(generateSynonymQuestion)))
+            .filter((q): q is SynonymQuestion => q !== null);
+        if (questions.length === 0) {
+            setGameState('error');
+            toast({ title: "Error", description: "Could not generate synonym questions for this set." });
+            return;
+        }
+        setSynonymQuestions(questions);
+        setCurrentSynonymQuestion(questions[0]);
+        setStats({ correct: 0, incorrect: 0, seen: new Set([questions[0].word]), mastered: new Set() });
+    } else {
+        const firstWord = shuffledWords[0];
+        const newStats = { correct: 0, incorrect: 0, seen: new Set([firstWord.word]), mastered: new Set() };
+        setCurrentWord(firstWord);
+        setStats(newStats);
+    }
+    
     setGameState("practicing");
     setReviewQueue([]);
     setFeedback(null);
@@ -78,27 +83,35 @@ export default function LexityApp() {
   }
 
   const handleAdvanceToNextWord = () => {
-    if (nextWord) {
-      setCurrentWord(nextWord);
-      
-      setStats(s => {
-        const newSeen = new Set(s.seen).add(nextWord.word);
-        if(reviewQueue[0]?.word === nextWord.word) {
-            setReviewQueue(q => q.slice(1));
-        }
-        const newStats = {...s, seen: newSeen };
-        setNextWord(getNextWord(newStats));
-        return newStats;
-      });
+    setFeedback(null);
 
-      setGameState("practicing");
-      setFeedback(null);
+    if (practiceMode === 'synonym') {
+        const currentIndex = synonymQuestions.findIndex(q => q.word === currentSynonymQuestion?.word);
+        const nextQuestion = synonymQuestions[currentIndex + 1] || null;
+        setCurrentSynonymQuestion(nextQuestion);
+         if (nextQuestion) {
+            setStats(s => ({...s, seen: new Set(s.seen).add(nextQuestion.word)}));
+            setGameState("practicing");
+        } else {
+            setGameState("finished");
+        }
     } else {
-      setGameState("finished");
+        const nextWord = getNextWord(practiceWords, stats);
+        setCurrentWord(nextWord);
+        
+        if (nextWord) {
+            if(reviewQueue[0]?.word === nextWord.word) {
+                setReviewQueue(q => q.slice(1));
+            }
+            setStats(s => ({ ...s, seen: new Set(s.seen).add(nextWord.word) }));
+            setGameState("practicing");
+        } else {
+            setGameState("finished");
+        }
     }
   };
 
-  const handleAnswerSubmit = async (userDefinition: string) => {
+  const handleDefinitionAnswerSubmit = async (userDefinition: string) => {
     if (!currentWord) return;
 
     setGameState("loading");
@@ -107,27 +120,21 @@ export default function LexityApp() {
     if (result) {
       const isCorrect = result.isSimilar && result.similarityScore > 0.75;
       
-      setStats(prevStats => {
-        const newStats = {
+      setStats(prevStats => ({
           ...prevStats,
           correct: isCorrect ? prevStats.correct + 1 : prevStats.correct,
           incorrect: !isCorrect ? prevStats.incorrect + 1 : prevStats.incorrect,
           mastered: isCorrect ? prevStats.mastered.add(currentWord.word) : prevStats.mastered,
-        };
-        saveProgress(newStats);
-        return newStats;
-      });
+      }));
 
       if (!isCorrect) {
         setReviewQueue(q => {
-            // Avoid adding duplicates
-            if (q.find(w => w.word === currentWord.word)) {
-                return q;
+            if (!q.find(w => w.word === currentWord.word)) {
+                return [...q, currentWord];
             }
-            return [...q, currentWord]
+            return q;
         });
       } else {
-        // If it was a review word and now it's correct, remove it from the main review queue if it exists there
         setReviewQueue(q => q.filter(w => w.word !== currentWord.word));
       }
       
@@ -142,12 +149,48 @@ export default function LexityApp() {
       setGameState("practicing");
     }
   };
+
+  const handleSynonymAnswerSubmit = async (userAnswer: string) => {
+    if (!currentSynonymQuestion) return;
+    setGameState("loading");
+    const isCorrect = userAnswer.trim().toLowerCase() === currentSynonymQuestion.word.toLowerCase();
+    
+    // We'll reuse the definition-checking flow to provide a nice feedback summary
+    const wordData = practiceWords.find(w => w.word === currentSynonymQuestion.word);
+    
+    if (wordData) {
+        const result = await checkAnswer(wordData, userAnswer);
+        if (result) {
+            setStats(prevStats => ({
+                ...prevStats,
+                correct: isCorrect ? prevStats.correct + 1 : prevStats.correct,
+                incorrect: !isCorrect ? prevStats.incorrect + 1 : prevStats.incorrect,
+                mastered: isCorrect ? prevStats.mastered.add(wordData.word) : prevStats.mastered,
+            }));
+             setFeedback({ word: wordData, userDefinition: userAnswer, result: {...result, isSimilar: isCorrect, similarityScore: isCorrect ? 1 : 0} });
+             setGameState("feedback");
+        } else {
+             setGameState("practicing");
+             toast({ variant: "destructive", title: "Error", description: "Could not check answer." });
+        }
+    }
+  };
   
   if (gameState === "setup") {
     return <PracticeSetup onStart={handleStartPractice} />;
   }
+  
+  if (gameState === "error") {
+      return (
+        <div className="text-center p-8 bg-card rounded-lg shadow-lg">
+            <h2 className="text-3xl font-bold text-destructive mb-4">An Error Occurred</h2>
+            <p className="text-lg text-muted-foreground mb-6">Sorry, we couldn't start the session. Please try a different set or mode.</p>
+            <Button onClick={handleEndPractice}>Back to Setup</Button>
+        </div>
+      )
+  }
 
-  const totalWords = practiceWords.length;
+  const totalWords = practiceMode === 'definition' ? practiceWords.length : synonymQuestions.length;
   const wordsSeen = stats.seen.size;
 
   return (
@@ -159,12 +202,16 @@ export default function LexityApp() {
         total={totalWords}
         onEnd={handleEndPractice}
       />
-
-      {gameState === "practicing" && currentWord && (
-        <PracticeSession word={currentWord} onSubmit={handleAnswerSubmit} />
+      {gameState === "practicing" && practiceMode === 'definition' && currentWord && (
+        <PracticeSession word={currentWord} onSubmit={handleDefinitionAnswerSubmit} />
       )}
-      {gameState === "loading" && currentWord && (
-        <PracticeSession word={currentWord} onSubmit={handleAnswerSubmit} isLoading={true} />
+      {gameState === "practicing" && practiceMode === 'synonym' && currentSynonymQuestion && (
+        <SynonymPracticeSession question={currentSynonymQuestion} onSubmit={handleSynonymAnswerSubmit} />
+      )}
+      {(gameState === "loading") && (
+        <div className="text-center p-8 bg-card rounded-lg shadow-lg">
+            <h2 className="text-3xl font-bold text-accent mb-4 animate-pulse">Loading...</h2>
+        </div>
       )}
       {gameState === "feedback" && feedback && (
         <FeedbackDisplay feedback={feedback} onNext={handleAdvanceToNextWord} />
@@ -175,9 +222,9 @@ export default function LexityApp() {
             <p className="text-lg text-muted-foreground mb-2">You've reviewed all words for this session.</p>
             <p className="text-lg font-semibold">Correct: <span className="text-green-500">{stats.correct}</span></p>
             <p className="text-lg font-semibold">Incorrect: <span className="text-red-500">{stats.incorrect}</span></p>
-            <button onClick={handleEndPractice} className="mt-6 bg-primary text-primary-foreground hover:bg-primary/90 px-6 py-2 rounded-md">
+            <Button onClick={handleEndPractice} className="mt-6 bg-primary text-primary-foreground hover:bg-primary/90 px-6 py-2 rounded-md">
                 Practice Again
-            </button>
+            </Button>
         </div>
       )}
     </div>
