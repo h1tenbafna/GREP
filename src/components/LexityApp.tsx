@@ -139,7 +139,7 @@ export default function LexityApp() {
           ...prevStats,
           correct: isCorrect ? prevStats.correct + 1 : prevStats.correct,
           incorrect: !isCorrect ? prevStats.incorrect + 1 : prevStats.incorrect,
-          mastered: isCorrect ? prevStats.mastered.add(currentWord.word) : prevStats.mastered,
+          mastered: isCorrect ? new Set(prevStats.mastered).add(currentWord.word) : prevStats.mastered,
       }));
 
       if (!isCorrect) {
@@ -181,7 +181,7 @@ export default function LexityApp() {
                 ...prevStats,
                 correct: isCorrect ? prevStats.correct + 1 : prevStats.correct,
                 incorrect: !isCorrect ? prevStats.incorrect + 1 : prevStats.incorrect,
-                mastered: isCorrect ? prevStats.mastered.add(wordData.word) : prevStats.mastered,
+                mastered: isCorrect ? new Set(prevStats.mastered).add(wordData.word) : prevStats.mastered,
             }));
              setFeedback({ word: wordData, userDefinition: userAnswer, result: {...result, isSimilar: isCorrect, similarityScore: isCorrect ? 1 : 0} });
              setGameState("feedback");
@@ -207,11 +207,15 @@ export default function LexityApp() {
 
     const finalWord = wordToHandle; // To satisfy TypeScript's non-null checks inside closures
 
-    setStats(prevStats => ({
-        ...prevStats,
-        incorrect: prevStats.incorrect + 1,
-        mastered: new Set(prevStats.mastered).delete(finalWord.word)
-    }));
+    setStats(prevStats => {
+        const newMastered = new Set(prevStats.mastered);
+        newMastered.delete(finalWord.word);
+        return {
+            ...prevStats,
+            incorrect: prevStats.incorrect + 1,
+            mastered: newMastered,
+        };
+    });
 
     setReviewQueue(q => {
         if (!q.find(w => w.word === finalWord.word)) {
