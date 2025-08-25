@@ -9,7 +9,14 @@ export function Logo(props: React.SVGProps<SVGSVGElement>) {
       {...props}
     >
       <path
-        d="M9.5 7V23.25C9.5 24.2165 10.2835 25 11.25 25H23"
+        d="M16 28C22.6274 28 28 22.6274 28 16C28 9.37258 22.6274 4 16 4C9.37258 4 4 9.37258 4 16C4 22.6274 9.37258 28 16 28Z"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M23 9L9 23"
         stroke="currentColor"
         strokeWidth="3"
         strokeLinecap="round"
