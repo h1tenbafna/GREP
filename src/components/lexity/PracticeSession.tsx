@@ -10,15 +10,17 @@ import { Loader2 } from "lucide-react";
 type PracticeSessionProps = {
   word: Word;
   onSubmit: (definition: string) => void;
+  onSkip: () => void;
   isLoading?: boolean;
 };
 
-export function PracticeSession({ word, onSubmit, isLoading = false }: PracticeSessionProps) {
+export function PracticeSession({ word, onSubmit, onSkip, isLoading = false }: PracticeSessionProps) {
   const [definition, setDefinition] = React.useState("");
   const textAreaRef = React.useRef<HTMLTextAreaElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!definition.trim()) return;
     onSubmit(definition);
     setDefinition("");
   };
@@ -48,16 +50,21 @@ export function PracticeSession({ word, onSubmit, isLoading = false }: PracticeS
               className="text-lg min-h-[120px] resize-none"
               disabled={isLoading}
             />
-            <Button type="submit" className="w-full py-3" disabled={isLoading || !definition.trim()}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Checking...
-                </>
-              ) : (
-                "Check Answer"
-              )}
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-2">
+                <Button onClick={onSkip} variant="outline" type="button" className="w-full py-3" disabled={isLoading}>
+                    I don't know
+                </Button>
+                <Button type="submit" className="w-full py-3" disabled={isLoading || !definition.trim()}>
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    "Check Answer"
+                  )}
+                </Button>
+            </div>
           </form>
         </CardContent>
       </Card>

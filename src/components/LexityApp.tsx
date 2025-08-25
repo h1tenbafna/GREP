@@ -193,6 +193,44 @@ export default function LexityApp() {
         setIsLoading(false);
     }
   };
+
+  const handleSkip = () => {
+    let wordToHandle: Word | undefined;
+    
+    if (practiceMode === 'definition' && currentWord) {
+        wordToHandle = currentWord;
+    } else if (practiceMode === 'synonym' && currentSynonymQuestion) {
+        wordToHandle = practiceWords.find(w => w.word === currentSynonymQuestion.word);
+    }
+
+    if (!wordToHandle) return;
+
+    const finalWord = wordToHandle; // To satisfy TypeScript's non-null checks inside closures
+
+    setStats(prevStats => ({
+        ...prevStats,
+        incorrect: prevStats.incorrect + 1,
+        mastered: new Set(prevStats.mastered).delete(finalWord.word)
+    }));
+
+    setReviewQueue(q => {
+        if (!q.find(w => w.word === finalWord.word)) {
+            return [...q, finalWord];
+        }
+        return q;
+    });
+
+    setFeedback({
+        word: finalWord,
+        userDefinition: "(skipped)",
+        result: {
+            isSimilar: false,
+            similarityScore: 0,
+            reason: "You indicated you didn't know the answer for this word.",
+        },
+    });
+    setGameState("feedback");
+  };
   
   if (gameState === "setup") {
     return <PracticeSetup onStart={handleStartPractice} />;
@@ -229,10 +267,10 @@ export default function LexityApp() {
         onEnd={handleEndPractice}
       />
       {gameState === "practicing" && practiceMode === 'definition' && currentWord && (
-        <PracticeSession word={currentWord} onSubmit={handleDefinitionAnswerSubmit} isLoading={isLoading}/>
+        <PracticeSession word={currentWord} onSubmit={handleDefinitionAnswerSubmit} isLoading={isLoading} onSkip={handleSkip} />
       )}
       {gameState === "practicing" && practiceMode === 'synonym' && currentSynonymQuestion && (
-        <SynonymPracticeSession question={currentSynonymQuestion} onSubmit={handleSynonymAnswerSubmit} isLoading={isLoading}/>
+        <SynonymPracticeSession question={currentSynonymQuestion} onSubmit={handleSynonymAnswerSubmit} isLoading={isLoading} onSkip={handleSkip} />
       )}
       {gameState === "feedback" && feedback && (
         <FeedbackDisplay feedback={feedback} onNext={handleAdvanceToNextWord} />
