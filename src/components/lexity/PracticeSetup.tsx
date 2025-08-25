@@ -14,7 +14,7 @@ type PracticeSetupProps = {
 };
 
 export function PracticeSetup({ onStart }: PracticeSetupProps) {
-  const [selectedSet, setSelectedSet] = React.useState<string>("1");
+  const [selectedSet, setSelectedSet] = React.useState<string>("random");
   const [practiceMode, setPracticeMode] = React.useState<"definition" | "synonym">("definition");
 
   const handleStart = () => {
@@ -27,7 +27,7 @@ export function PracticeSetup({ onStart }: PracticeSetupProps) {
   return (
     <Card className="max-w-xl mx-auto animate-in fade-in-50">
       <CardHeader>
-        <CardTitle className="font-headline text-3xl text-accent">Welcome to Lexity</CardTitle>
+        <CardTitle className="font-headline text-3xl text-accent">Welcome to GREP</CardTitle>
         <CardDescription className="text-lg">
           Master GRE vocabulary with active recall.
         </CardDescription>

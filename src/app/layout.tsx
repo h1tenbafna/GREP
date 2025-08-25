@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'Lexity: GregMat GRE Vocab',
+  title: 'GREP: GregMat GRE Vocab',
   description: 'Interactive GRE vocabulary learning app focused on active recall via typing answers.',
 };
 
