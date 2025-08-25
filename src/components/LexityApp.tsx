@@ -11,6 +11,7 @@ import { checkAnswer, generateSynonymQuestion } from "@/app/actions";
 import { shuffle } from "@/lib/utils";
 import { StatsBar } from "./lexity/StatsBar";
 import { SynonymPracticeSession } from "./lexity/SynonymPracticeSession";
+import { Button } from "./ui/button";
 
 const LOCAL_STORAGE_KEY = "lexity_progress";
 
