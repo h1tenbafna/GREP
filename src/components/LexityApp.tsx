@@ -18,14 +18,13 @@ export default function LexityApp() {
   const [practiceWords, setPracticeWords] = React.useState<Word[]>([]);
   const [reviewQueue, setReviewQueue] = React.useState<Word[]>([]);
   const [currentWord, setCurrentWord] = React.useState<Word | null>(null);
+  const [nextWord, setNextWord] = React.useState<Word | null>(null);
   const [feedback, setFeedback] = React.useState<Feedback | null>(null);
   const [stats, setStats] = React.useState<PracticeStats>({ correct: 0, incorrect: 0, seen: new Set(), mastered: new Set() });
 
   const { toast } = useToast();
 
   React.useEffect(() => {
-    // For this simplified example, we'll just log that we could load state.
-    // A full implementation would parse and restore the state.
     const savedProgress = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (savedProgress) {
       console.log("Found saved progress. Feature to restore not yet implemented.");
@@ -40,11 +39,19 @@ export default function LexityApp() {
             seen: Array.from(currentStats.seen),
             mastered: Array.from(currentStats.mastered),
         },
-        // In a full app, you'd also save the queues and current word.
     };
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(progress));
   }, []);
 
+  const getNextWord = (currentStats: PracticeStats): Word | null => {
+    const turnNumber = currentStats.correct + currentStats.incorrect + 1;
+    // Every 3 turns, try to show a review word
+    if (reviewQueue.length > 0 && turnNumber > 0 && turnNumber % 3 === 0) {
+      return reviewQueue[0];
+    }
+    return practiceWords.find(w => !currentStats.seen.has(w.word)) || null;
+  };
+  
   const handleStartPractice = (config: PracticeConfig) => {
     let words: Word[] = [];
     if (config.mode === "set" && config.setNumber) {
@@ -54,10 +61,14 @@ export default function LexityApp() {
     }
     
     const shuffledWords = shuffle([...words]);
+    const firstWord = shuffledWords[0];
+    const initialStats = { correct: 0, incorrect: 0, seen: new Set([firstWord.word]), mastered: new Set() };
+
     setPracticeWords(shuffledWords);
-    setCurrentWord(shuffledWords[0]);
+    setCurrentWord(firstWord);
+    setStats(initialStats);
+    setNextWord(getNextWord(initialStats));
     setGameState("practicing");
-    setStats({ correct: 0, incorrect: 0, seen: new Set([shuffledWords[0].word]), mastered: new Set() });
     setReviewQueue([]);
     setFeedback(null);
   };
@@ -66,21 +77,20 @@ export default function LexityApp() {
     setGameState("setup");
   }
 
-  const handleNextWord = () => {
-    let nextWord: Word | undefined;
-    const turnNumber = stats.correct + stats.incorrect;
-
-    // Every 3 turns, try to show a review word
-    if (turnNumber > 0 && turnNumber % 3 === 0 && reviewQueue.length > 0) {
-        nextWord = reviewQueue[0];
-        setReviewQueue(q => q.slice(1));
-    } else {
-        nextWord = practiceWords.find(w => !stats.seen.has(w.word));
-    }
-
+  const handleAdvanceToNextWord = () => {
     if (nextWord) {
       setCurrentWord(nextWord);
-      setStats(s => ({...s, seen: s.seen.add(nextWord!.word)}));
+      
+      setStats(s => {
+        const newSeen = new Set(s.seen).add(nextWord.word);
+        if(reviewQueue[0]?.word === nextWord.word) {
+            setReviewQueue(q => q.slice(1));
+        }
+        const newStats = {...s, seen: newSeen };
+        setNextWord(getNextWord(newStats));
+        return newStats;
+      });
+
       setGameState("practicing");
       setFeedback(null);
     } else {
@@ -109,12 +119,18 @@ export default function LexityApp() {
       });
 
       if (!isCorrect) {
-        setReviewQueue(q => [...q, currentWord]);
+        setReviewQueue(q => {
+            // Avoid adding duplicates
+            if (q.find(w => w.word === currentWord.word)) {
+                return q;
+            }
+            return [...q, currentWord]
+        });
       } else {
         // If it was a review word and now it's correct, remove it from the main review queue if it exists there
         setReviewQueue(q => q.filter(w => w.word !== currentWord.word));
       }
-
+      
       setFeedback({ word: currentWord, userDefinition, result });
       setGameState("feedback");
     } else {
@@ -151,7 +167,7 @@ export default function LexityApp() {
         <PracticeSession word={currentWord} onSubmit={handleAnswerSubmit} isLoading={true} />
       )}
       {gameState === "feedback" && feedback && (
-        <FeedbackDisplay feedback={feedback} onNext={handleNextWord} />
+        <FeedbackDisplay feedback={feedback} onNext={handleAdvanceToNextWord} />
       )}
        {gameState === "finished" && (
         <div className="text-center p-8 bg-card rounded-lg shadow-lg animate-in fade-in-50">
