@@ -12,23 +12,26 @@ import { shuffle } from "@/lib/utils";
 import { StatsBar } from "./lexity/StatsBar";
 import { SynonymPracticeSession } from "./lexity/SynonymPracticeSession";
 import { Button } from "./ui/button";
+import { Loader2 } from "lucide-react";
 
 const LOCAL_STORAGE_KEY = "lexity_progress";
 
 export default function LexityApp() {
   const [gameState, setGameState] = React.useState<GameState>("setup");
+  const [isLoading, setIsLoading] = React.useState(false);
   const [practiceMode, setPracticeMode] = React.useState<"definition" | "synonym">("definition");
   const [practiceWords, setPracticeWords] = React.useState<Word[]>([]);
   const [synonymQuestions, setSynonymQuestions] = React.useState<SynonymQuestion[]>([]);
   const [reviewQueue, setReviewQueue] = React.useState<Word[]>([]);
   const [currentWord, setCurrentWord] = React.useState<Word | null>(null);
+  const [nextWord, setNextWord] = React.useState<Word | null>(null);
   const [currentSynonymQuestion, setCurrentSynonymQuestion] = React.useState<SynonymQuestion | null>(null);
   const [feedback, setFeedback] = React.useState<Feedback | null>(null);
   const [stats, setStats] = React.useState<PracticeStats>({ correct: 0, incorrect: 0, seen: new Set(), mastered: new Set() });
 
   const { toast } = useToast();
 
-  const getNextWord = (currentPracticeWords: Word[], currentStats: PracticeStats): Word | null => {
+  const getNextWordInternal = (currentPracticeWords: Word[], currentStats: PracticeStats): Word | null => {
     // Every 3rd turn, try to show a review word if available
     const turnNumber = currentStats.correct + currentStats.incorrect;
     if (reviewQueue.length > 0 && turnNumber > 0 && (turnNumber + 1) % 3 === 0) {
@@ -38,7 +41,8 @@ export default function LexityApp() {
         return reviewWord;
       }
     }
-    return currentPracticeWords.find(w => !currentStats.seen.has(w.word)) || null;
+    const unseenWords = currentPracticeWords.filter(w => !currentStats.seen.has(w.word) && w.word !== currentWord?.word);
+    return unseenWords[0] || null;
   };
   
   const handleStartPractice = async (config: PracticeConfig) => {
@@ -75,6 +79,7 @@ export default function LexityApp() {
         }
         const newStats = { correct: 0, incorrect: 0, seen: new Set([firstWord.word]), mastered: new Set() };
         setCurrentWord(firstWord);
+        setNextWord(shuffledWords[1] || null);
         setStats(newStats);
     }
     
@@ -101,14 +106,18 @@ export default function LexityApp() {
             setGameState("finished");
         }
     } else {
-        const nextWord = getNextWord(practiceWords, stats);
         setCurrentWord(nextWord);
+        const newStats = nextWord ? { ...stats, seen: new Set(stats.seen).add(nextWord.word) } : stats;
+
+        if(reviewQueue[0]?.word === nextWord?.word) {
+            setReviewQueue(q => q.slice(1));
+        }
+
+        const nextNextWord = getNextWordInternal(practiceWords, newStats);
+        setNextWord(nextNextWord);
+        setStats(newStats);
         
         if (nextWord) {
-            if(reviewQueue[0]?.word === nextWord.word) {
-                setReviewQueue(q => q.slice(1));
-            }
-            setStats(s => ({ ...s, seen: new Set(s.seen).add(nextWord.word) }));
             setGameState("practicing");
         } else {
             setGameState("finished");
@@ -119,8 +128,9 @@ export default function LexityApp() {
   const handleDefinitionAnswerSubmit = async (userDefinition: string) => {
     if (!currentWord) return;
 
-    setGameState("loading");
+    setIsLoading(true);
     const result = await checkAnswer(currentWord, userDefinition);
+    setIsLoading(false);
 
     if (result) {
       const isCorrect = result.isSimilar && result.similarityScore > 0.75;
@@ -157,7 +167,7 @@ export default function LexityApp() {
 
   const handleSynonymAnswerSubmit = async (userAnswer: string) => {
     if (!currentSynonymQuestion) return;
-    setGameState("loading");
+    setIsLoading(true);
     const isCorrect = userAnswer.trim().toLowerCase() === currentSynonymQuestion.word.toLowerCase();
     
     // We'll reuse the definition-checking flow to provide a nice feedback summary
@@ -165,6 +175,7 @@ export default function LexityApp() {
     
     if (wordData) {
         const result = await checkAnswer(wordData, userAnswer);
+        setIsLoading(false);
         if (result) {
             setStats(prevStats => ({
                 ...prevStats,
@@ -178,11 +189,21 @@ export default function LexityApp() {
              setGameState("practicing");
              toast({ variant: "destructive", title: "Error", description: "Could not check answer." });
         }
+    } else {
+        setIsLoading(false);
     }
   };
   
   if (gameState === "setup") {
     return <PracticeSetup onStart={handleStartPractice} />;
+  }
+
+  if (gameState === "loading") {
+      return (
+        <div className="text-center p-8 bg-card rounded-lg shadow-lg">
+            <h2 className="text-3xl font-bold text-accent mb-4 animate-pulse">Loading...</h2>
+        </div>
+      )
   }
   
   if (gameState === "error") {
@@ -208,15 +229,10 @@ export default function LexityApp() {
         onEnd={handleEndPractice}
       />
       {gameState === "practicing" && practiceMode === 'definition' && currentWord && (
-        <PracticeSession word={currentWord} onSubmit={handleDefinitionAnswerSubmit} />
+        <PracticeSession word={currentWord} onSubmit={handleDefinitionAnswerSubmit} isLoading={isLoading}/>
       )}
       {gameState === "practicing" && practiceMode === 'synonym' && currentSynonymQuestion && (
-        <SynonymPracticeSession question={currentSynonymQuestion} onSubmit={handleSynonymAnswerSubmit} />
-      )}
-      {(gameState === "loading") && (
-        <div className="text-center p-8 bg-card rounded-lg shadow-lg">
-            <h2 className="text-3xl font-bold text-accent mb-4 animate-pulse">Loading...</h2>
-        </div>
+        <SynonymPracticeSession question={currentSynonymQuestion} onSubmit={handleSynonymAnswerSubmit} isLoading={isLoading}/>
       )}
       {gameState === "feedback" && feedback && (
         <FeedbackDisplay feedback={feedback} onNext={handleAdvanceToNextWord} />
