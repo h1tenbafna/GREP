@@ -7,7 +7,7 @@ import { PracticeSetup } from "./lexity/PracticeSetup";
 import { PracticeSession } from "./lexity/PracticeSession";
 import { FeedbackDisplay } from "./lexity/FeedbackDisplay";
 import { useToast } from "@/hooks/use-toast";
-import { checkAnswer, generateSynonymQuestion } from "@/app/actions";
+import { checkAnswer, generateSynonymQuestion, getSynonymsForWord } from "@/app/actions";
 import { shuffle } from "@/lib/utils";
 import { StatsBar } from "./lexity/StatsBar";
 import { SynonymPracticeSession } from "./lexity/SynonymPracticeSession";
@@ -129,7 +129,10 @@ export default function LexityApp() {
     if (!currentWord) return;
 
     setIsLoading(true);
-    const result = await checkAnswer(currentWord, userDefinition);
+    const [result, synonyms] = await Promise.all([
+        checkAnswer(currentWord, userDefinition),
+        getSynonymsForWord(currentWord.word)
+    ]);
     setIsLoading(false);
 
     if (result) {
@@ -153,7 +156,7 @@ export default function LexityApp() {
         setReviewQueue(q => q.filter(w => w.word !== currentWord.word));
       }
       
-      setFeedback({ word: currentWord, userDefinition, result });
+      setFeedback({ word: currentWord, userDefinition, result, synonyms });
       setGameState("feedback");
     } else {
       toast({
@@ -174,7 +177,11 @@ export default function LexityApp() {
     const wordData = practiceWords.find(w => w.word === currentSynonymQuestion.word);
     
     if (wordData) {
-        const result = await checkAnswer(wordData, userAnswer);
+        const [result, synonyms] = await Promise.all([
+            checkAnswer(wordData, userAnswer),
+            getSynonymsForWord(wordData.word)
+        ]);
+
         setIsLoading(false);
         if (result) {
             setStats(prevStats => ({
@@ -183,7 +190,7 @@ export default function LexityApp() {
                 incorrect: !isCorrect ? prevStats.incorrect + 1 : prevStats.incorrect,
                 mastered: isCorrect ? new Set(prevStats.mastered).add(wordData.word) : prevStats.mastered,
             }));
-             setFeedback({ word: wordData, userDefinition: userAnswer, result: {...result, isSimilar: isCorrect, similarityScore: isCorrect ? 1 : 0} });
+             setFeedback({ word: wordData, userDefinition: userAnswer, result: {...result, isSimilar: isCorrect, similarityScore: isCorrect ? 1 : 0}, synonyms });
              setGameState("feedback");
         } else {
              setGameState("practicing");
@@ -194,7 +201,7 @@ export default function LexityApp() {
     }
   };
 
-  const handleSkip = () => {
+  const handleSkip = async () => {
     let wordToHandle: Word | undefined;
     
     if (practiceMode === 'definition' && currentWord) {
@@ -206,6 +213,10 @@ export default function LexityApp() {
     if (!wordToHandle) return;
 
     const finalWord = wordToHandle; // To satisfy TypeScript's non-null checks inside closures
+    setIsLoading(true);
+    const synonyms = await getSynonymsForWord(finalWord.word);
+    setIsLoading(false);
+
 
     setStats(prevStats => {
         const newMastered = new Set(prevStats.mastered);
@@ -232,6 +243,7 @@ export default function LexityApp() {
             similarityScore: 0,
             reason: "You indicated you didn't know the answer for this word.",
         },
+        synonyms
     });
     setGameState("feedback");
   };

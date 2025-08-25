@@ -20,10 +20,16 @@ export function PracticeSession({ word, onSubmit, onSkip, isLoading = false }: P
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!definition.trim()) return;
+    if (!definition.trim() || isLoading) return;
     onSubmit(definition);
     setDefinition("");
   };
+
+  const handleSkipClick = () => {
+    if (isLoading) return;
+    onSkip();
+    setDefinition("");
+  }
 
   React.useEffect(() => {
     textAreaRef.current?.focus();
@@ -51,7 +57,7 @@ export function PracticeSession({ word, onSubmit, onSkip, isLoading = false }: P
               disabled={isLoading}
             />
             <div className="flex flex-col sm:flex-row gap-2">
-                <Button onClick={onSkip} variant="outline" type="button" className="w-full py-3" disabled={isLoading}>
+                <Button onClick={handleSkipClick} variant="outline" type="button" className="w-full py-3" disabled={isLoading}>
                     I don't know
                 </Button>
                 <Button type="submit" className="w-full py-3" disabled={isLoading || !definition.trim()}>

@@ -30,6 +30,7 @@ export type Feedback = {
   word: Word;
   userDefinition: string;
   result: CheckDefinitionSimilarityOutput;
+  synonyms: string[];
 };
 
 export type SynonymQuestion = {

@@ -5,6 +5,7 @@ import {
   type CheckDefinitionSimilarityOutput,
 } from "@/ai/flows/check-definition-similarity";
 import { getSynonym } from "@/ai/flows/get-synonym";
+import { getSynonyms } from "@/ai/flows/get-synonyms";
 import type { SynonymQuestion, Word } from "@/lib/types";
 
 export async function checkAnswer(
@@ -47,5 +48,15 @@ export async function generateSynonymQuestion(word: Word): Promise<SynonymQuesti
     } catch (error) {
         console.error("Error generating synonym:", error);
         return null;
+    }
+}
+
+export async function getSynonymsForWord(word: string): Promise<string[]> {
+    try {
+        const result = await getSynonyms({ word });
+        return result.synonyms;
+    } catch (error) {
+        console.error("Error getting synonyms:", error);
+        return [];
     }
 }

@@ -45,6 +45,13 @@ export function FeedbackDisplay({ feedback, onNext }: FeedbackDisplayProps) {
           <p className="text-card-foreground">{feedback.word.definition}</p>
         </div>
 
+        {feedback.synonyms && feedback.synonyms.length > 0 && (
+          <div className="bg-muted/50 p-4 rounded-lg">
+            <h4 className="font-semibold mb-2">Synonyms:</h4>
+            <p className="text-card-foreground italic">{feedback.synonyms.join(', ')}</p>
+          </div>
+        )}
+
         <div className="bg-accent/10 p-4 rounded-lg border border-accent/20">
           <div className="flex items-center gap-2 mb-2">
             <BrainCircuit className="h-5 w-5 text-accent" />
