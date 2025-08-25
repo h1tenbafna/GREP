@@ -20,7 +20,7 @@ export function PracticeSetup({ onStart }: PracticeSetupProps) {
   const handleStart = () => {
     onStart({
       mode: practiceMode,
-      setNumber: parseInt(selectedSet, 10),
+      setNumber: selectedSet === "random" ? undefined : parseInt(selectedSet, 10),
     });
   };
 
@@ -58,6 +58,7 @@ export function PracticeSetup({ onStart }: PracticeSetupProps) {
                   <SelectValue placeholder="Select a word set" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="random">Random Mix (All Sets)</SelectItem>
                   {GREGMAT_WORD_SETS.map(set => (
                     <SelectItem key={set.set} value={String(set.set)}>
                       Set {set.set} ({set.words.length} words)

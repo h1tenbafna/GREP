@@ -48,9 +48,8 @@ export default function LexityApp() {
     let words: Word[] = [];
     if (config.setNumber) {
       words = GREGMAT_WORD_SETS.find(s => s.set === config.setNumber)?.words || [];
-    } else {
-      // Default to set 1 if something goes wrong.
-      words = GREGMAT_WORD_SETS[0].words;
+    } else { // This will now handle the "Random Mix" case
+      words = GREGMAT_WORD_SETS.flatMap(s => s.words);
     }
     
     const shuffledWords = shuffle([...words]);
@@ -69,6 +68,11 @@ export default function LexityApp() {
         setStats({ correct: 0, incorrect: 0, seen: new Set([questions[0].word]), mastered: new Set() });
     } else {
         const firstWord = shuffledWords[0];
+        if (!firstWord) {
+             setGameState('error');
+            toast({ title: "Error", description: "No words found for this set." });
+            return;
+        }
         const newStats = { correct: 0, incorrect: 0, seen: new Set([firstWord.word]), mastered: new Set() };
         setCurrentWord(firstWord);
         setStats(newStats);
