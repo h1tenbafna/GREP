@@ -48,7 +48,27 @@ Correct Definition: {{{correctDefinition}}}
 Determine if the user's definition captures the essence of the correct definition. Provide a similarity score between 0 and 1 (0 being not similar at all, and 1 being perfectly similar). Provide reasoning for your decision.
 
 Return the result in JSON format.
-`,  
+`,
+  config: {
+    safetySettings: [
+      {
+        category: 'HARM_CATEGORY_HATE_SPEECH',
+        threshold: 'BLOCK_NONE',
+      },
+      {
+        category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+        threshold: 'BLOCK_NONE',
+      },
+      {
+        category: 'HARM_CATEGORY_HARASSMENT',
+        threshold: 'BLOCK_NONE',
+      },
+      {
+        category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+        threshold: 'BLOCK_NONE',
+      },
+    ],
+  },
 });
 
 const checkDefinitionSimilarityFlow = ai.defineFlow(
